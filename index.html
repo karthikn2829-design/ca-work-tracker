@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit & CA Practice Work Tracker</title>
+<style>
+:root{
+  --bg:#f4f6f9;--card:#fff;--ink:#1b2433;--muted:#667085;--line:#e4e7ec;
+  --acc:#1f5eff;--acc-2:#e8efff;--ok:#12805c;--ok-bg:#e3f6ee;--warn:#b54708;--warn-bg:#fef0c7;
+  --bad:#c01048;--bad-bg:#fde7ee;--info:#175cd3;--info-bg:#e0ecff;--gray-bg:#f2f4f7;
+  --radius:12px;--shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;line-height:1.25}
+h2{font-size:20px}h3{font-size:15px}
+.muted{color:var(--muted)}.small{font-size:12px}
+a{color:var(--acc)}
+
+/* Login */
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#0f2a6b 0%,#1f5eff 60%,#5b8cff 100%)}
+.login{background:#fff;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.25);padding:32px;width:100%;max-width:420px}
+.login h1{font-size:22px;margin-bottom:4px}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}
+.role{border:2px solid var(--line);border-radius:12px;padding:16px 12px;text-align:center;cursor:pointer;background:#fff;transition:.15s}
+.role:hover{border-color:#b2c7ff}
+.role.sel{border-color:var(--acc);background:var(--acc-2)}
+.role .ico{font-size:26px}
+.role b{display:block;margin-top:6px}
+.pin-in{letter-spacing:8px;text-align:center;font-size:20px}
+
+/* Shell */
+.shell{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+.side{background:#0f1b3d;color:#cfd8ef;padding:18px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.brand{color:#fff;font-weight:700;font-size:16px;padding:6px 10px 16px}
+.brand small{display:block;font-weight:400;color:#8fa0c8;font-size:12px;margin-top:2px}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;cursor:pointer;border:0;background:none;color:inherit;text-align:left;width:100%}
+.nav:hover{background:rgba(255,255,255,.07)}
+.nav.act{background:var(--acc);color:#fff}
+.nav .badge{margin-left:auto}
+.side .spacer{flex:1}
+.who{font-size:12px;color:#8fa0c8;padding:8px 12px}
+.main{padding:24px 28px;min-width:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:16px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.span2{grid-column:span 2}.span3{grid-column:span 3}.spanall{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:#475467}
+input[type=text],input[type=date],input[type=number],input[type=password],select,textarea{
+  border:1px solid #d0d5dd;border-radius:8px;padding:9px 11px;background:#fff;width:100%;outline:none;font-weight:400;font-size:14px}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(31,94,255,.15)}
+textarea{resize:vertical;min-height:64px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid #d0d5dd;background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:#f9fafb}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{filter:brightness(.95)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.wa{background:#25d366;border-color:#25d366;color:#073b1d}
+.btn.danger{color:var(--bad);border-color:#f4b4c6}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.p-ok{background:var(--ok-bg);color:var(--ok)}.p-warn{background:var(--warn-bg);color:var(--warn)}
+.p-bad{background:var(--bad-bg);color:var(--bad)}.p-info{background:var(--info-bg);color:var(--info)}
+.p-gray{background:var(--gray-bg);color:#475467}
+.badge{background:#f04438;color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px;min-width:20px;text-align:center}
+
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
+.stat .n{font-size:26px;font-weight:700}
+.stat .l{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+
+.item{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff}
+.item.new{border-color:#84adff;background:#f5f8ff}
+.item.overdue{border-left:4px solid var(--bad)}
+.item-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.item .t{font-weight:700}
+.meta{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}
+.desc{margin-top:6px;white-space:pre-wrap}
+.rv{margin-top:8px;padding:8px 10px;border-radius:8px;background:#f9fafb;font-size:13px;border:1px dashed var(--line)}
+.group-h{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-weight:700;font-size:14px}
+.group-h .cnt{color:var(--muted);font-weight:500}
+
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:13px}
+th{background:#f9fafb;color:#475467;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;position:sticky;top:0}
+.tbl{overflow:auto;border:1px solid var(--line);border-radius:10px}
+tr.od td{background:#fff5f7}
+
+.eodbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(90deg,#eef3ff,#fff);border:1px solid #c7d7fe}
+.empty{text-align:center;padding:28px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--gray-bg);border-radius:999px;padding:3px 6px 3px 10px;font-size:12px;display:inline-flex;align-items:center;gap:4px}
+.chip button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:14px;line-height:1}
+.seg{display:inline-flex;border:1px solid #d0d5dd;border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:7px 12px;cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap}
+.seg button.on{background:var(--acc);color:#fff}
+
+/* Modal + toast */
+.modal-bg{position:fixed;inset:0;background:rgba(16,24,40,.5);display:grid;place-items:center;padding:16px;z-index:50}
+.modal{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:560px;max-height:90vh;overflow:auto}
+.modal h3{margin-bottom:12px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#101828;color:#fff;padding:10px 18px;border-radius:10px;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.25);font-weight:600}
+#syncPill{position:fixed;right:14px;bottom:14px;z-index:40;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
+.sync-ok{color:var(--ok)}.sync-err{color:var(--bad);border-color:#f4b4c6!important}.sync-busy{color:var(--info)}.sync-off{color:var(--muted)}
+ol.steps{padding-left:20px;margin:8px 0}ol.steps li{margin-bottom:6px}
+code{background:var(--gray-bg);padding:1px 5px;border-radius:4px;font-size:12.5px}
+pre.wa{white-space:pre-wrap;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px;font-family:inherit;font-size:13px;max-height:320px;overflow:auto}
+
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr}
+  .side{position:sticky;top:0;height:auto;flex-direction:row;overflow-x:auto;padding:8px;z-index:10;gap:4px}
+  .brand,.who,.side .spacer{display:none}
+  .nav{width:auto;white-space:nowrap;padding:8px 10px;font-size:13px}
+  .main{padding:16px}
+  .g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:560px){
+  .g2,.g3,.g4{grid-template-columns:1fr}
+  .span2,.span3{grid-column:auto}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="layer"></div>
+<div id="syncPill" class="sync-off">☁ Local only (sync off)</div>
+
+<script>
+/* ================= Data & storage ================= */
+const KEY = 'caWorkTracker.v1';
+const PRIORITIES = ['Urgent', 'High', 'Normal'];
+const TASK_STATUS = ['New', 'In Progress', 'On Hold', 'Completed'];
+const LOG_STATUS = ['Completed', 'In Progress'];
+const DEFAULT_HEADS = [
+  { name: 'Audit', subs: ['Statutory Audit', 'Tax Audit u/s 44AB', 'Internal Audit', 'Working Papers'] },
+  { name: 'Bookkeeping', subs: ['Tally/Accounting Entry', 'Bank Reconciliation', 'Ledger Scrutiny', 'Finalisation'] },
+  { name: 'ITR / Income Tax', subs: ['ITR Filing', 'Advance Tax', 'Section 154 Rectification', 'Demand Reply'] },
+  { name: 'TDS / TCS', subs: ['Monthly Payment/Challan', '24Q/26Q/27Q Returns', 'Form 16/16A', 'TRACES Defaults'] },
+  { name: 'GST', subs: ['GSTR-1', 'GSTR-3B', 'GSTR-2B Reco', 'GSTR-9/9C', 'Registration/Amendments'] },
+  { name: 'Litigations & Notices', subs: ['IT Notices 143(1)/143(2)/148', 'GST ASMT-10/DRC-01', 'Appeals', 'Dept. Follow-ups'] },
+  { name: 'Other / ROC', subs: ['Company/LLP Compliances', 'Incorporations', 'Certifications', 'Misc'] }
+];
+const HEAD_ICONS = { 'Audit': '🔍', 'Bookkeeping': '📒', 'ITR / Income Tax': '🧾', 'TDS / TCS': '💳', 'GST': '🏷️', 'Litigations & Notices': '⚖️', 'Other / ROC': '🏢' };
+
+function freshState() {
+  return { v: 1, firmName: 'CA Practice', staffName: 'Karthikeyan D', partnerName: 'CA R Prasana Venkatesh', pins: { staff: '1111', partner: '9999' },
+    heads: JSON.parse(JSON.stringify(DEFAULT_HEADS)), logs: [], tasks: [], eod: {}, deleted: {}, settingsAt: 0 };
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.v) { if (s.staffName === 'Staff') delete s.staffName; return Object.assign(freshState(), s); }
+  } catch (e) {}
+  return freshState();
+}
+let S = load();
+
+/* ---- Change tracking: every save() stamps changed records so devices can merge ---- */
+let sigs = null;
+const recSig = r => { const { updatedAt, ...x } = r; return JSON.stringify(x); };
+const eodSig = e => JSON.stringify({ s: e ? e.submittedAt || null : null });
+const setSig = () => JSON.stringify([S.firmName, S.staffName, S.partnerName, S.pins, S.heads]);
+function snapshot() {
+  sigs = { r: {}, e: {}, s: setSig() };
+  S.logs.concat(S.tasks).forEach(r => sigs.r[r.id] = recSig(r));
+  Object.entries(S.eod).forEach(([d, e]) => sigs.e[d] = eodSig(e));
+}
+snapshot();
+function save() {
+  const now = Date.now(), live = new Set();
+  S.deleted = S.deleted || {};
+  S.logs.concat(S.tasks).forEach(r => { live.add(r.id); if (sigs.r[r.id] !== recSig(r)) r.updatedAt = now; });
+  Object.keys(sigs.r).forEach(id => { if (!live.has(id)) S.deleted[id] = now; });
+  Object.entries(S.eod).forEach(([d, e]) => { if (sigs.e[d] !== eodSig(e)) e.at = now; });
+  if (sigs.s !== setSig()) S.settingsAt = now;
+  localStorage.setItem(KEY, JSON.stringify(S));
+  snapshot();
+  markDirty();
+}
+
+/* Record-level merge (newest edit of each record wins; deletions win). Also used verbatim by the Google Apps Script backend. */
+function mergeState(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  var ts = function (r) { return r.updatedAt || r.createdAt || 0; };
+  var base = (a.settingsAt || 0) >= (b.settingsAt || 0) ? a : b;
+  var out = { v: 1, firmName: base.firmName, staffName: base.staffName, partnerName: base.partnerName, pins: base.pins, heads: base.heads, settingsAt: base.settingsAt || 0 };
+  var del = Object.assign({}, a.deleted || {});
+  Object.keys(b.deleted || {}).forEach(function (k) { del[k] = Math.max(del[k] || 0, b.deleted[k]); });
+  out.deleted = del;
+  ['logs', 'tasks'].forEach(function (c) {
+    var m = {};
+    (a[c] || []).concat(b[c] || []).forEach(function (r) {
+      if (!(del[r.id] >= ts(r)) && (!m[r.id] || ts(r) > ts(m[r.id]))) m[r.id] = r; // deleted unless edited/re-imported after deletion
+    });
+    out[c] = Object.keys(m).map(function (k) { return m[k]; });
+  });
+  out.eod = Object.assign({}, a.eod || {});
+  var et = function (e) { return e.at || e.submittedAt || 0; };
+  Object.keys(b.eod || {}).forEach(function (d) {
+    if (!out.eod[d] || et(b.eod[d]) > et(out.eod[d])) out.eod[d] = b.eod[d];
+  });
+  return out;
+}
+
+/* ---- Cloud sync (Google Sheets via Apps Script web app) ---- */
+const SYNC_LS = 'caWorkTracker.sync';
+let syncCfg = (() => { try { return JSON.parse(localStorage.getItem(SYNC_LS)) || {}; } catch (e) { return {}; } })();
+let syncSt = { status: 'off', at: 0, msg: '' }, dirty = false, busy = false, syncTimer = null;
+const syncOn = () => !!(syncCfg.url && syncCfg.key);
+function markDirty() { if (!syncOn()) return; dirty = true; clearTimeout(syncTimer); syncTimer = setTimeout(doSync, 1200); }
+function setSync(status, msg) {
+  syncSt = { status, msg: msg || '', at: status === 'ok' ? Date.now() : syncSt.at };
+  const p = document.getElementById('syncPill'); if (!p) return;
+  const txt = { off: '☁ Local only (sync off)', busy: '⟳ Syncing…', ok: '☁ Synced ' + new Date(syncSt.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), err: '⚠ Sync failed – retrying' }[status];
+  p.textContent = txt; p.className = 'sync-' + status; p.title = msg || 'Click to sync now';
+  const s = document.getElementById('syncStatusText'); if (s) s.textContent = txt + (msg ? ' — ' + msg : '');
+}
+async function doSync() {
+  if (!syncOn()) return setSync('off');
+  if (busy) { clearTimeout(syncTimer); syncTimer = setTimeout(doSync, 1500); return; }
+  busy = true; setSync('busy');
+  const push = dirty; dirty = false;
+  try {
+    const res = await fetch(syncCfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ key: syncCfg.key, state: push ? S : null }) });
+    const j = await res.json();
+    if (j.error) throw new Error(j.error);
+    applyRemote(j.state);
+    setSync('ok');
+  } catch (e) {
+    dirty = dirty || push;
+    setSync('err', e.message === 'Failed to fetch' ? 'cannot reach Google – check internet / Web App URL' : e.message);
+  } finally { busy = false; }
+}
+function applyRemote(remote) {
+  if (!remote) { dirty = true; clearTimeout(syncTimer); syncTimer = setTimeout(doSync, 50); return; } // empty sheet → upload ours
+  const before = JSON.stringify(S);
+  const merged = mergeState(remote, S);
+  if (JSON.stringify(merged) !== JSON.stringify(mergeState(remote, remote))) { dirty = true; clearTimeout(syncTimer); syncTimer = setTimeout(doSync, 300); }
+  S = Object.assign(freshState(), merged);
+  localStorage.setItem(KEY, JSON.stringify(S));
+  snapshot();
+  if (JSON.stringify(S) !== before) softRender();
+}
+// Re-render with remote changes, unless the user is in the middle of typing or has a dialog open
+function softRender() {
+  if ($('#layer').innerHTML) return;
+  const a = document.activeElement;
+  if (a && a.matches('input,textarea,select') && a.id !== 'pin') return;
+  if (role) render();
+}
+function saveSyncCfg(url, key) {
+  syncCfg = { url: url.trim(), key: key.trim() };
+  localStorage.setItem(SYNC_LS, JSON.stringify(syncCfg));
+  if (syncOn()) { dirty = true; doSync(); } else setSync('off');
+}
+function syncFormHtml() {
+  return `<form id="syncF" class="grid g2">
+    <label class="f spanall">Google Apps Script Web App URL<input type="text" name="url" value="${esc(syncCfg.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <label class="f">Sync Key (same on every device)<input type="password" name="key" value="${esc(syncCfg.key)}" placeholder="Secret phrase set in the script"></label>
+    <div class="row" style="align-items:flex-end;justify-content:flex-end">
+      ${syncOn() ? '<button type="button" class="btn danger" id="syncOff">Disconnect</button><button type="button" class="btn" id="syncNow">⟳ Sync now</button>' : ''}
+      <button class="btn pri">${syncOn() ? 'Save' : '☁ Connect'}</button></div>
+    <div class="small muted spanall" id="syncStatusText"></div>
+  </form>`;
+}
+function wireSyncForm(root) {
+  const f = $('#syncF', root);
+  f.onsubmit = e => { e.preventDefault(); if (!f.url.value.trim().startsWith('https://')) return alert('Paste the Web App URL (starts with https://script.google.com/…).'); if (!f.key.value.trim()) return alert('Enter the Sync Key.'); saveSyncCfg(f.url.value, f.key.value); toast('Connecting to Google Sheet…'); };
+  $('#syncOff', root) && ($('#syncOff', root).onclick = () => { if (confirm('Stop syncing on this device? Data already here stays.')) { saveSyncCfg('', ''); render(); } });
+  $('#syncNow', root) && ($('#syncNow', root).onclick = () => doSync());
+  setSync(syncSt.status, syncSt.msg);
+}
+
+/* ================= Helpers ================= */
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const z = n => String(n).padStart(2, '0');
+const iso = d => d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+const today = () => iso(new Date());
+const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return iso(new Date(y, m - 1, d + n)); };
+const fmtD = s => { if (!s) return '—'; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); };
+const fmtDT = t => t ? new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+const headIcon = h => HEAD_ICONS[h] || '📁';
+const clients = () => [...new Set([...S.logs.map(l => l.client), ...S.tasks.map(t => t.client)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+const isOverdue = t => t.status !== 'Completed' && t.due && t.due < today();
+const prioRank = p => ({ Urgent: 0, High: 1, Normal: 2 }[p] ?? 3);
+const prioPill = p => `<span class="pill ${p === 'Urgent' ? 'p-bad' : p === 'High' ? 'p-warn' : 'p-gray'}">${esc(p)}</span>`;
+const statusPill = s => `<span class="pill ${s === 'Completed' ? 'p-ok' : s === 'In Progress' ? 'p-info' : s === 'On Hold' ? 'p-warn' : s === 'New' ? 'p-bad' : 'p-gray'}">${esc(s)}</span>`;
+const reviewPill = l => l.review?.status === 'Approved' ? '<span class="pill p-ok">✔ Approved</span>' : l.review?.remark ? '<span class="pill p-warn">Remarked</span>' : '<span class="pill p-gray">Review pending</span>';
+function periodOptions() {
+  const now = new Date(), y = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1, out = [];
+  for (let i = -1; i <= 2; i++) { const a = y - i; out.push(`FY ${a}-${String(a + 1).slice(2)}`); }
+  for (let i = 0; i <= 3; i++) { const a = y - i; out.push(`AY ${a + 1}-${String(a + 2).slice(2)}`); }
+  for (let i = 0; i < 4; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); out.push(d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })); }
+  ['Q1', 'Q2', 'Q3', 'Q4'].forEach(q => out.push(`${q} FY ${y}-${String(y + 1).slice(2)}`));
+  return out;
+}
+
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
+}
+function modal(html, onMount) {
+  const L = $('#layer');
+  L.innerHTML = `<div class="modal-bg"><div class="modal">${html}</div></div>`;
+  const bg = $('.modal-bg', L);
+  bg.addEventListener('click', e => { if (e.target === bg) closeModal(); });
+  onMount && onMount($('.modal', L));
+}
+const closeModal = () => { $('#layer').innerHTML = ''; };
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove(); return ok;
+  }
+}
+function headOptions(sel) { return S.heads.map(h => `<option ${h.name === sel ? 'selected' : ''}>${esc(h.name)}</option>`).join(''); }
+function subOptions(head, sel) {
+  const h = S.heads.find(x => x.name === head);
+  return '<option value="">— Sub-category —</option>' + (h ? h.subs.map(s => `<option ${s === sel ? 'selected' : ''}>${esc(s)}</option>`).join('') : '');
+}
+function wireHeadSub(root, headSel, subSel) {
+  const h = $(headSel, root), s = $(subSel, root);
+  h.addEventListener('change', () => { s.innerHTML = subOptions(h.value, ''); });
+}
+const datalists = () => `<datalist id="dl-clients">${clients().map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+  <datalist id="dl-period">${periodOptions().map(p => `<option value="${esc(p)}">`).join('')}</datalist>`;
+
+/* ================= Session / routing ================= */
+let role = sessionStorage.getItem('caRole');
+let view = sessionStorage.getItem('caView');
+let ui = { logDate: today(), prefill: null, editLogId: null, editTaskId: null,
+  rv: { from: today(), to: today(), group: 'head', filter: 'all' },
+  pf: { q: '', client: '', head: '', prio: '', status: 'open', overdue: false } };
+
+const NAV = {
+  staff: [['log', '📝', "Today's Work Log"], ['tasks', '📌', 'My Allotted Tasks'], ['history', '🗂️', 'My History'], ['settings', '⚙️', 'Settings']],
+  partner: [['review', '✅', 'EOD Review'], ['allot', '➕', 'Allot New Work'], ['pending', '⏰', 'Pending & Overdue'], ['settings', '⚙️', 'Settings']]
+};
+function badgeFor(v) {
+  if (role === 'staff' && v === 'tasks') return S.tasks.filter(t => !t.seen && t.status !== 'Completed').length;
+  if (role === 'partner' && v === 'review') return S.logs.filter(l => S.eod[l.date]?.submittedAt && l.review?.status !== 'Approved' && !l.review?.remark).length;
+  if (role === 'partner' && v === 'pending') return S.tasks.filter(isOverdue).length;
+  return 0;
+}
+function go(v) { view = v; sessionStorage.setItem('caView', v); render(); window.scrollTo(0, 0); }
+function logout() { role = null; sessionStorage.removeItem('caRole'); sessionStorage.removeItem('caView'); render(); }
+
+function render() {
+  closeModal();
+  if (!role) return renderLogin();
+  if (!NAV[role].some(n => n[0] === view)) view = NAV[role][0][0];
+  const nav = NAV[role].map(([k, ico, label]) => {
+    const b = badgeFor(k);
+    return `<button class="nav ${view === k ? 'act' : ''}" data-go="${k}"><span>${ico}</span><span>${label}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`;
+  }).join('');
+  $('#app').innerHTML = `<div class="shell">
+    <aside class="side">
+      <div class="brand">📊 ${esc(S.firmName)}<small>Audit & CA Work Tracker</small></div>
+      ${nav}
+      <div class="spacer"></div>
+      <div class="who">Logged in as <b style="color:#fff">${role === 'staff' ? esc(S.staffName) + ' (Staff)' : esc(S.partnerName) + ' (Senior Partner)'}</b></div>
+      <button class="nav" id="logout"><span>🚪</span><span>Logout</span></button>
+    </aside>
+    <main class="main" id="main"></main>
+  </div>`;
+  $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  $('#logout').onclick = logout;
+  const V = { log: viewLog, tasks: viewTasks, history: viewHistory, settings: viewSettings, review: viewReview, allot: viewAllot, pending: viewPending };
+  V[view]($('#main'));
+}
+
+/* ================= Login ================= */
+function renderLogin() {
+  let pick = 'staff';
+  $('#app').innerHTML = `<div class="login-wrap"><form class="login" id="lf" autocomplete="off">
+    <h1>📊 ${esc(S.firmName)}</h1>
+    <div class="muted">Audit & CA Practice Work Tracker</div>
+    <div class="roles">
+      <div class="role sel" data-r="staff"><div class="ico">👤</div><b>Staff</b><span class="small muted">${esc(S.staffName)}</span></div>
+      <div class="role" data-r="partner"><div class="ico">🧑‍💼</div><b>Senior Partner</b><span class="small muted">${esc(S.partnerName)}</span></div>
+    </div>
+    <label class="f">PIN<input type="password" id="pin" class="pin-in" inputmode="numeric" maxlength="12" placeholder="••••" autofocus></label>
+    <div id="err" class="small" style="color:var(--bad);min-height:18px;margin-top:6px"></div>
+    <button class="btn pri" style="width:100%;justify-content:center;padding:11px">Login</button>
+    <p class="small muted" style="margin-bottom:0">First time? Default PINs — Staff: <b>1111</b>, Partner: <b>9999</b>. Change them in Settings after logging in.</p>
+    <p class="small" style="margin:6px 0 0"><a href="#" id="syncLink">☁ Cloud sync setup (connect this device)</a></p>
+  </form></div>`;
+  $$('.role').forEach(r => r.onclick = () => { pick = r.dataset.r; $$('.role').forEach(x => x.classList.toggle('sel', x === r)); $('#pin').focus(); });
+  $('#syncLink').onclick = e => { e.preventDefault(); modal(`<h3>☁ Connect this device to the shared Google Sheet</h3><p class="muted small" style="margin-top:0">Get the URL and Sync Key from the Senior Partner (Settings → Cloud Sync).</p>${syncFormHtml()}<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="mc">Close</button></div>`, mm => { wireSyncForm(mm); $('#mc', mm).onclick = () => render(); }); };
+  $('#lf').onsubmit = e => {
+    e.preventDefault();
+    if ($('#pin').value === S.pins[pick]) { role = pick; sessionStorage.setItem('caRole', pick); view = NAV[pick][0][0]; render(); }
+    else { $('#err').textContent = 'Incorrect PIN. Please try again.'; $('#pin').value = ''; }
+  };
+}
+
+/* ================= STAFF: Work Log ================= */
+function logItem(l, opts = {}) {
+  const task = l.taskId ? S.tasks.find(t => t.id === l.taskId) : null;
+  return `<div class="item">
+    <div class="item-h">
+      <div><div class="t">${headIcon(l.head)} ${esc(l.client)}</div>
+        <div class="meta"><span>${esc(l.head)}${l.sub ? ' › ' + esc(l.sub) : ''}</span>${l.period ? `<span>📅 ${esc(l.period)}</span>` : ''}${l.hours ? `<span>⏱ ${esc(l.hours)} h</span>` : ''}${opts.showDate ? `<span>🗓 ${fmtD(l.date)}</span>` : ''}${task ? '<span>📌 Allotted task</span>' : ''}</div></div>
+      <div class="row">${statusPill(l.status)} ${reviewPill(l)}</div>
+    </div>
+    ${l.desc ? `<div class="desc">${esc(l.desc)}</div>` : ''}
+    ${l.remarks ? `<div class="meta">💬 ${esc(l.remarks)}</div>` : ''}
+    ${l.review?.remark ? `<div class="rv"><b>Remark from ${esc(S.partnerName)}:</b> ${esc(l.review.remark)} <span class="muted small">${fmtDT(l.review.at)}</span></div>` : ''}
+    ${opts.actions || ''}
+  </div>`;
+}
+function logForm(pre) {
+  pre = pre || {};
+  return `<form id="logf" class="grid g4">
+    <label class="f span2">Client Name *<input type="text" name="client" list="dl-clients" required value="${esc(pre.client)}" placeholder="e.g. ABC Traders Pvt Ltd"></label>
+    <label class="f">Work Head *<select name="head" required>${headOptions(pre.head || S.heads[0]?.name)}</select></label>
+    <label class="f">Sub-category<select name="sub">${subOptions(pre.head || S.heads[0]?.name, pre.sub)}</select></label>
+    <label class="f span2">Task / Work Description *<textarea name="desc" required placeholder="What did you do?">${esc(pre.desc)}</textarea></label>
+    <label class="f">Period / FY<input type="text" name="period" list="dl-period" value="${esc(pre.period)}" placeholder="FY 2025-26"></label>
+    <label class="f">Status<select name="status">${LOG_STATUS.map(s => `<option ${s === (pre.status || 'Completed') ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label class="f">Time Spent (hrs)<input type="number" name="hours" min="0" step="0.25" value="${esc(pre.hours)}" placeholder="1.5"></label>
+    <label class="f span3">Remarks / Next Step<input type="text" name="remarks" value="${esc(pre.remarks)}" placeholder="e.g. Awaiting bank statement from client"></label>
+    <input type="hidden" name="taskId" value="${esc(pre.taskId)}">
+    <div class="row spanall" style="justify-content:flex-end">
+      ${pre.taskId ? `<span class="pill p-info">📌 Linked to allotted task</span>` : ''}
+      ${ui.editLogId || pre.taskId ? '<button type="button" class="btn" id="cancelLog">Cancel</button>' : ''}
+      <button class="btn pri">${ui.editLogId ? '💾 Update Entry' : '➕ Add to Log'}</button>
+    </div>
+  </form>`;
+}
+function syncTaskFromLog(l) {
+  if (!l.taskId) return;
+  const t = S.tasks.find(x => x.id === l.taskId); if (!t) return;
+  if (l.status === 'Completed') t.status = 'Completed';
+  else if (t.status === 'New') t.status = 'In Progress';
+  if (l.remarks) t.staffRemarks = l.remarks;
+  t.updatedAt = Date.now();
+}
+function viewLog(m) {
+  const d = ui.logDate, eod = S.eod[d], locked = !!eod?.submittedAt;
+  const logs = S.logs.filter(l => l.date === d).sort((a, b) => a.createdAt - b.createdAt);
+  const editing = ui.editLogId ? S.logs.find(l => l.id === ui.editLogId) : null;
+  const pre = editing || ui.prefill;
+  const done = logs.filter(l => l.status === 'Completed').length, hrs = logs.reduce((s, l) => s + (+l.hours || 0), 0);
+  const newTasks = S.tasks.filter(t => !t.seen && t.status !== 'Completed').length;
+  m.innerHTML = `${datalists()}
+  <div class="top"><div><h2>Today's Work Log</h2><div class="muted">Log works completed or in progress, then submit your EOD.</div></div>
+    <label class="f" style="min-width:170px">Log Date<input type="date" id="logDate" value="${d}" max="${today()}"></label></div>
+  ${newTasks ? `<div class="card" style="background:#fff8f0;border-color:#fdd9a8;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div>🔔 <b>${newTasks} new task${newTasks > 1 ? 's' : ''}</b> allotted by ${esc(S.partnerName)}.</div><button class="btn sm" data-go2="tasks">View tasks →</button></div>` : ''}
+  <div class="card eodbar">
+    <div><b>${fmtD(d)}</b> · ${logs.length} entr${logs.length === 1 ? 'y' : 'ies'} · ${done} completed · ${logs.length - done} in progress · ${hrs} h
+      <div class="small" style="margin-top:3px">${locked ? `<span class="pill p-ok">EOD submitted ${fmtDT(eod.submittedAt)}</span>` : '<span class="pill p-warn">EOD not submitted</span>'}</div></div>
+    <div class="row">
+      <button class="btn wa" id="copyWa" ${logs.length ? '' : 'disabled'}>📋 Copy WhatsApp EOD Summary</button>
+      ${locked ? `<button class="btn" id="withdraw">↩ Withdraw EOD</button>` : `<button class="btn ok" id="submitEod" ${logs.length ? '' : 'disabled'}>✅ Submit EOD</button>`}
+    </div>
+  </div>
+  ${locked ? '' : `<div class="card"><div class="card-h"><h3>${editing ? '✏️ Edit Entry' : '➕ Add Work Entry'}</h3></div>${logForm(pre)}</div>`}
+  <div class="card"><div class="card-h"><h3>Entries for ${fmtD(d)}</h3></div>
+    ${logs.length ? logs.map(l => logItem(l, { actions: locked ? '' : `<div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn sm" data-edit="${l.id}">✏️ Edit</button><button class="btn sm danger" data-del="${l.id}">🗑 Delete</button></div>` })).join('') : '<div class="empty">No work logged for this date yet.</div>'}
+  </div>`;
+
+  $('#logDate').onchange = e => { ui.logDate = e.target.value || today(); ui.editLogId = null; ui.prefill = null; render(); };
+  $$('[data-go2]').forEach(b => b.onclick = () => go(b.dataset.go2));
+  const f = $('#logf');
+  if (f) {
+    wireHeadSub(f, '[name=head]', '[name=sub]');
+    $('#cancelLog') && ($('#cancelLog').onclick = () => { ui.editLogId = null; ui.prefill = null; render(); });
+    f.onsubmit = e => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(f));
+      v.client = v.client.trim(); v.desc = v.desc.trim();
+      if (!v.client || !v.desc) return;
+      if (editing) Object.assign(editing, v, { updatedAt: Date.now() });
+      else S.logs.push({ id: uid(), date: d, createdAt: Date.now(), review: { status: 'Pending' }, ...v });
+      syncTaskFromLog(editing || S.logs[S.logs.length - 1]);
+      ui.editLogId = null; ui.prefill = null; save(); render(); toast(editing ? 'Entry updated' : 'Work logged');
+    };
+  }
+  $$('[data-edit]').forEach(b => b.onclick = () => { ui.editLogId = b.dataset.edit; ui.prefill = null; render(); $('#logf')?.scrollIntoView({ behavior: 'smooth' }); });
+  $$('[data-del]').forEach(b => b.onclick = () => { if (confirm('Delete this entry?')) { S.logs = S.logs.filter(l => l.id !== b.dataset.del); save(); render(); } });
+  $('#submitEod') && ($('#submitEod').onclick = () => {
+    if (!confirm(`Submit EOD for ${fmtD(d)} with ${logs.length} entries? Entries will be locked for Partner review.`)) return;
+    S.eod[d] = { submittedAt: Date.now() }; save(); render(); showWa(d); toast('EOD submitted for review');
+  });
+  $('#withdraw') && ($('#withdraw').onclick = () => {
+    if (logs.some(l => l.review?.status === 'Approved')) return alert('Partner has already approved some entries for this day. Ask the Partner before making changes.');
+    if (!confirm('Withdraw EOD submission to edit entries?')) return;
+    S.eod[d] = { submittedAt: null }; save(); render();
+  });
+  $('#copyWa') && ($('#copyWa').onclick = () => showWa(d));
+}
+function waSummary(d) {
+  const logs = S.logs.filter(l => l.date === d);
+  const line = (l, i) => `${i + 1}. *${l.client}* – ${l.head}${l.sub ? ' / ' + l.sub : ''}${l.period ? ' (' + l.period + ')' : ''}\n    ${l.desc.replace(/\n+/g, '; ')}${l.hours ? ` [${l.hours}h]` : ''}${l.remarks ? `\n    _Note: ${l.remarks}_` : ''}`;
+  const done = logs.filter(l => l.status === 'Completed'), wip = logs.filter(l => l.status !== 'Completed');
+  const hrs = logs.reduce((s, l) => s + (+l.hours || 0), 0);
+  const open = S.tasks.filter(t => t.status !== 'Completed'), od = open.filter(isOverdue);
+  let s = `*EOD Report – ${fmtD(d)}*\n👤 ${S.staffName}\n📤 To: ${S.partnerName}\n`;
+  s += `\n✅ *Completed (${done.length})*\n` + (done.length ? done.map(line).join('\n') : '—');
+  s += `\n\n⏳ *In Progress (${wip.length})*\n` + (wip.length ? wip.map(line).join('\n') : '—');
+  s += `\n\n⏱ Total time: ${hrs} h`;
+  s += `\n📌 Allotted tasks open: ${open.length}${od.length ? ` (⚠️ ${od.length} overdue)` : ''}`;
+  if (od.length) s += '\n' + od.map(t => `   • ${t.client} – ${t.sub || t.head} (due ${fmtD(t.due)})`).join('\n');
+  return s;
+}
+function showWa(d) {
+  const txt = waSummary(d);
+  modal(`<h3>📋 WhatsApp EOD Summary</h3><pre class="wa">${esc(txt)}</pre>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button class="btn" id="mClose">Close</button>
+      <a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Open WhatsApp</a>
+      <button class="btn wa" id="mCopy">📋 Copy</button></div>`, mm => {
+    $('#mClose', mm).onclick = closeModal;
+    $('#mCopy', mm).onclick = async () => { toast(await copyText(txt) ? 'Copied! Paste in WhatsApp' : 'Copy failed – select text manually'); };
+    copyText(txt).then(ok => ok && toast('EOD summary copied to clipboard'));
+  });
+}
+
+/* ================= STAFF: Allotted tasks ================= */
+const taskHours = (id, date) => S.logs.filter(l => l.taskId === id && (!date || l.date === date)).reduce((s, l) => s + (+l.hours || 0), 0);
+const fmtH = h => h ? (Math.round(h * 100) / 100) + ' h' : '—';
+function parseHours(v) {
+  v = String(v ?? '').trim(); if (!v) return null;
+  const m = v.match(/^(\d+):(\d{1,2})$/); if (m) return +m[1] + (+m[2]) / 60;
+  const n = Number(v); return isNaN(n) || n < 0 || n > 24 ? NaN : n;
+}
+function sortTasks(a, b) {
+  const ac = a.status === 'Completed', bc = b.status === 'Completed';
+  if (ac !== bc) return ac ? 1 : -1;
+  return prioRank(a.priority) - prioRank(b.priority) || (a.due || '9999').localeCompare(b.due || '9999');
+}
+function viewTasks(m) {
+  const unseen = new Set(S.tasks.filter(t => !t.seen).map(t => t.id));
+  let filter = ui.taskFilter || 'open';
+  const list = S.tasks.filter(t => filter === 'all' || (filter === 'open' ? t.status !== 'Completed' : t.status === 'Completed')).sort(sortTasks);
+  m.innerHTML = `<div class="top"><div><h2>My Allotted Tasks</h2><div class="muted">Tasks assigned by ${esc(S.partnerName)}. Update status & remarks here.</div></div>
+    <div class="seg">${[['open', 'Open'], ['done', 'Completed'], ['all', 'All']].map(([k, l]) => `<button data-tf="${k}" class="${filter === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+  ${list.length ? list.map(t => `<div class="item ${unseen.has(t.id) ? 'new' : ''} ${isOverdue(t) ? 'overdue' : ''}">
+    <div class="item-h"><div><div class="t">${unseen.has(t.id) ? '<span class="pill p-bad">NEW</span> ' : ''}${headIcon(t.head)} ${esc(t.client)}</div>
+      <div class="meta"><span>${esc(t.head)}${t.sub ? ' › ' + esc(t.sub) : ''}</span>${t.period ? `<span>📅 ${esc(t.period)}</span>` : ''}<span style="${isOverdue(t) ? 'color:var(--bad);font-weight:700' : ''}">⏰ Due ${fmtD(t.due)}${isOverdue(t) ? ' (OVERDUE)' : ''}</span><span>Allotted ${fmtDT(t.createdAt)}</span><span>⏱ Total so far: <b>${fmtH(taskHours(t.id))}</b></span></div></div>
+      <div class="row">${prioPill(t.priority)} ${statusPill(t.status)}</div></div>
+    <div class="desc">${esc(t.desc)}</div>
+    ${t.partnerNote ? `<div class="rv"><b>Note from ${esc(S.partnerName)}:</b> ${esc(t.partnerNote)}</div>` : ''}
+    <div class="grid g4" style="margin-top:10px;align-items:end">
+      <label class="f">Status<select data-ts="${t.id}">${TASK_STATUS.map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+      <label class="f">Time Spent Today (hrs)<input type="text" inputmode="decimal" data-th="${t.id}" value="${taskHours(t.id, today()) || ''}" placeholder="e.g. 1.5 or 1:30"></label>
+      <label class="f span2">My Remarks<input type="text" data-tr="${t.id}" value="${esc(t.staffRemarks)}" placeholder="Progress / pending from client…"></label>
+      <div class="row spanall" style="justify-content:flex-end"><button class="btn sm" data-tlog="${t.id}">📝 Log detailed work</button><button class="btn sm pri" data-tsave="${t.id}">💾 Save</button></div>
+    </div></div>`).join('') : '<div class="card empty">No tasks here. 🎉</div>'}`;
+  $$('[data-tf]').forEach(b => b.onclick = () => { ui.taskFilter = b.dataset.tf; render(); });
+  $$('[data-tsave]').forEach(b => b.onclick = () => {
+    const t = S.tasks.find(x => x.id === b.dataset.tsave), d = today();
+    const hv = parseHours($(`[data-th="${t.id}"]`).value);
+    if (Number.isNaN(hv)) return alert('Enter time in hours, e.g. 1.5 or 1:30 (max 24).');
+    const status = $(`[data-ts="${t.id}"]`).value, remarks = $(`[data-tr="${t.id}"]`).value.trim();
+    const todays = S.logs.filter(l => l.taskId === t.id && l.date === d);
+    const cur = todays.reduce((s, l) => s + (+l.hours || 0), 0);
+    const timeChanged = hv !== null && Math.abs(hv - cur) > 1e-9;
+    if ((timeChanged || (todays.length && status !== t.status)) && S.eod[d]?.submittedAt)
+      return alert("Today's EOD is already submitted. Withdraw it on Today's Work Log to change today's time or status.");
+    const logStatus = status === 'Completed' ? 'Completed' : 'In Progress';
+    if (timeChanged) {
+      if (todays.length) {
+        const others = todays.slice(1).reduce((s, l) => s + (+l.hours || 0), 0), h = Math.max(0, hv - others);
+        todays[0].hours = h ? String(Math.round(h * 100) / 100) : '';
+      } else if (hv > 0) {
+        S.logs.push({ id: uid(), date: d, createdAt: Date.now(), review: { status: 'Pending' }, client: t.client, head: t.head, sub: t.sub || '',
+          period: t.period || '', desc: t.desc, status: logStatus, hours: String(Math.round(hv * 100) / 100), remarks, taskId: t.id });
+      }
+    }
+    S.logs.filter(l => l.taskId === t.id && l.date === d).forEach(l => { l.status = logStatus; if (remarks) l.remarks = remarks; });
+    t.status = status; t.staffRemarks = remarks;
+    save(); render(); toast(timeChanged ? `Saved · ${fmtH(hv)} logged today` : 'Task updated');
+  });
+  $$('[data-tlog]').forEach(b => b.onclick = () => {
+    const t = S.tasks.find(x => x.id === b.dataset.tlog);
+    ui.logDate = today(); ui.editLogId = null;
+    ui.prefill = { client: t.client, head: t.head, sub: t.sub, period: t.period, desc: t.desc, status: 'In Progress', taskId: t.id, remarks: t.staffRemarks };
+    go('log');
+  });
+  if (unseen.size) { S.tasks.forEach(t => t.seen = true); save(); const b = $('[data-go=tasks] .badge'); b && b.remove(); }
+}
+
+/* ================= STAFF: History ================= */
+function viewHistory(m) {
+  ui.hist = ui.hist || { from: addDays(today(), -6), to: today() };
+  const h = ui.hist;
+  const logs = S.logs.filter(l => l.date >= h.from && l.date <= h.to).sort((a, b) => b.date.localeCompare(a.date) || a.createdAt - b.createdAt);
+  const days = [...new Set(logs.map(l => l.date))];
+  m.innerHTML = `<div class="top"><div><h2>My History</h2><div class="muted">Past logs and Partner review remarks.</div></div>
+    <div class="row"><label class="f">From<input type="date" id="hf" value="${h.from}"></label><label class="f">To<input type="date" id="ht" value="${h.to}"></label></div></div>
+  ${days.length ? days.map(d => {
+    const dl = logs.filter(l => l.date === d), e = S.eod[d];
+    return `<div class="group-h">🗓 ${fmtD(d)} <span class="cnt">· ${dl.length} entries</span> ${e?.submittedAt ? '<span class="pill p-ok">Submitted</span>' : '<span class="pill p-warn">Not submitted</span>'}
+      <button class="btn sm ghost" data-open="${d}">Open day →</button><button class="btn sm ghost" data-wa="${d}">📋 WhatsApp</button></div>${dl.map(l => logItem(l)).join('')}`;
+  }).join('') : '<div class="card empty">No entries in this range.</div>'}`;
+  $('#hf').onchange = e => { h.from = e.target.value; render(); };
+  $('#ht').onchange = e => { h.to = e.target.value; render(); };
+  $$('[data-open]').forEach(b => b.onclick = () => { ui.logDate = b.dataset.open; ui.editLogId = null; ui.prefill = null; go('log'); });
+  $$('[data-wa]').forEach(b => b.onclick = () => showWa(b.dataset.wa));
+}
+
+/* ================= PARTNER: EOD Review ================= */
+function viewReview(m) {
+  const r = ui.rv;
+  let logs = S.logs.filter(l => l.date >= r.from && l.date <= r.to);
+  if (r.filter === 'pending') logs = logs.filter(l => l.review?.status !== 'Approved');
+  if (r.filter === 'approved') logs = logs.filter(l => l.review?.status === 'Approved');
+  const keyOf = l => r.group === 'head' ? l.head : r.group === 'client' ? l.client : l.date;
+  const groups = {};
+  logs.forEach(l => (groups[keyOf(l)] ||= []).push(l));
+  let keys = Object.keys(groups);
+  keys = r.group === 'head' ? S.heads.map(h => h.name).filter(k => groups[k]).concat(keys.filter(k => !S.heads.some(h => h.name === k))) : r.group === 'date' ? keys.sort().reverse() : keys.sort((a, b) => a.localeCompare(b));
+  const dates = []; for (let d = r.from; d <= r.to && dates.length < 62; d = addDays(d, 1)) dates.push(d);
+  const subDays = dates.filter(d => S.eod[d]?.submittedAt);
+  const allR = S.logs.filter(l => l.date >= r.from && l.date <= r.to);
+  const pend = allR.filter(l => l.review?.status !== 'Approved');
+  const hrs = allR.reduce((s, l) => s + (+l.hours || 0), 0);
+  const single = r.from === r.to;
+
+  m.innerHTML = `<div class="top"><div><h2>EOD Review Dashboard</h2><div class="muted">Review works logged by ${esc(S.staffName)}.</div></div>
+    <div class="row">
+      <button class="btn sm" data-q="0">Today</button><button class="btn sm" data-q="1">Yesterday</button><button class="btn sm" data-q="7">Last 7 days</button><button class="btn sm" data-q="30">This month</button>
+    </div></div>
+  <div class="card"><div class="grid g4" style="align-items:end">
+    <label class="f">From<input type="date" id="rf" value="${r.from}"></label>
+    <label class="f">To<input type="date" id="rt" value="${r.to}"></label>
+    <label class="f">Group by<div class="seg">${[['head', 'Work Head'], ['client', 'Client'], ['date', 'Date']].map(([k, l]) => `<button data-g="${k}" class="${r.group === k ? 'on' : ''}">${l}</button>`).join('')}</div></label>
+    <label class="f">Show<select id="rfl"><option value="all">All entries</option><option value="pending" ${r.filter === 'pending' ? 'selected' : ''}>Pending review</option><option value="approved" ${r.filter === 'approved' ? 'selected' : ''}>Approved</option></select></label>
+  </div></div>
+  <div class="stats">
+    <div class="stat"><div class="l">Entries</div><div class="n">${allR.length}</div></div>
+    <div class="stat"><div class="l">Pending Review</div><div class="n" style="color:var(--warn)">${pend.length}</div></div>
+    <div class="stat"><div class="l">Hours Logged</div><div class="n">${hrs}</div></div>
+    <div class="stat"><div class="l">EOD Submitted</div><div class="n">${single ? (S.eod[r.from]?.submittedAt ? '<span style="color:var(--ok)">Yes</span>' : '<span style="color:var(--muted)">No</span>') : subDays.length + ' day' + (subDays.length === 1 ? '' : 's')}</div>
+      ${single && S.eod[r.from]?.submittedAt ? `<div class="small muted">${fmtDT(S.eod[r.from].submittedAt)}</div>` : ''}</div>
+  </div>
+  <div class="row" style="justify-content:space-between;margin-bottom:6px">
+    <div class="muted small">${logs.length} entr${logs.length === 1 ? 'y' : 'ies'} shown</div>
+    ${pend.length ? `<button class="btn ok sm" id="apprAll">✔ Approve all pending (${pend.length})</button>` : ''}
+  </div>
+  ${keys.length ? keys.map(k => `<div class="group-h">${r.group === 'head' ? headIcon(k) : r.group === 'client' ? '🏢' : '🗓'} ${esc(r.group === 'date' ? fmtD(k) + (S.eod[k]?.submittedAt ? '' : ' · not submitted') : k)} <span class="cnt">· ${groups[k].length}</span></div>
+    ${groups[k].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt).map(l => logItem(l, { showDate: !single, actions: `<div class="row" style="margin-top:8px;justify-content:flex-end">
+      ${!S.eod[l.date]?.submittedAt ? '<span class="small muted">EOD not yet submitted</span>' : ''}
+      <button class="btn sm" data-rm="${l.id}">💬 ${l.review?.remark ? 'Edit' : 'Add'} Remark</button>
+      ${l.review?.status === 'Approved' ? `<button class="btn sm" data-un="${l.id}">Undo approval</button>` : `<button class="btn sm ok" data-ap="${l.id}">✔ Approve</button>`}</div>` })).join('')}`).join('')
+    : '<div class="card empty">No work logged in this period.</div>'}`;
+
+  const set = (k, v) => { r[k] = v; render(); };
+  $('#rf').onchange = e => { r.from = e.target.value; if (r.to < r.from) r.to = r.from; render(); };
+  $('#rt').onchange = e => { r.to = e.target.value; if (r.to < r.from) r.from = r.to; render(); };
+  $('#rfl').onchange = e => set('filter', e.target.value);
+  $$('[data-g]').forEach(b => b.onclick = () => set('group', b.dataset.g));
+  $$('[data-q]').forEach(b => b.onclick = () => {
+    const q = +b.dataset.q, t = today();
+    if (q === 0) { r.from = r.to = t; } else if (q === 1) { r.from = r.to = addDays(t, -1); }
+    else if (q === 7) { r.from = addDays(t, -6); r.to = t; } else { r.from = t.slice(0, 8) + '01'; r.to = t; }
+    render();
+  });
+  const L = id => S.logs.find(l => l.id === id);
+  $$('[data-ap]').forEach(b => b.onclick = () => { const l = L(b.dataset.ap); l.review = { ...l.review, status: 'Approved', at: Date.now() }; save(); render(); });
+  $$('[data-un]').forEach(b => b.onclick = () => { const l = L(b.dataset.un); l.review = { ...l.review, status: 'Pending' }; save(); render(); });
+  $$('[data-rm]').forEach(b => b.onclick = () => {
+    const l = L(b.dataset.rm);
+    modal(`<h3>💬 Review Remark</h3><div class="muted" style="margin-bottom:10px">${esc(l.client)} · ${esc(l.head)}${l.sub ? ' › ' + esc(l.sub) : ''}<br>${esc(l.desc)}</div>
+      <label class="f">Remark for Staff<textarea id="rmk" rows="4">${esc(l.review?.remark)}</textarea></label>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="mc">Cancel</button><button class="btn" id="ms">Save Remark</button><button class="btn ok" id="msa">Save & Approve</button></div>`, mm => {
+      $('#rmk', mm).focus();
+      $('#mc', mm).onclick = closeModal;
+      const done = appr => { l.review = { ...l.review, remark: $('#rmk', mm).value.trim(), at: Date.now(), status: appr ? 'Approved' : (l.review?.status || 'Pending') }; save(); render(); toast('Review saved'); };
+      $('#ms', mm).onclick = () => done(false); $('#msa', mm).onclick = () => done(true);
+    });
+  });
+  $('#apprAll') && ($('#apprAll').onclick = () => { if (!confirm(`Approve ${pend.length} pending entries?`)) return; pend.forEach(l => l.review = { ...l.review, status: 'Approved', at: Date.now() }); save(); render(); toast('All approved'); });
+}
+
+/* ================= PARTNER: Allot work ================= */
+function taskForm(t) {
+  t = t || { priority: 'Normal', head: S.heads[0]?.name };
+  return `<form id="tf" class="grid g4">
+    <label class="f span2">Client Name *<input type="text" name="client" list="dl-clients" required value="${esc(t.client)}"></label>
+    <label class="f">Work Head *<select name="head">${headOptions(t.head)}</select></label>
+    <label class="f">Sub-category<select name="sub">${subOptions(t.head, t.sub)}</select></label>
+    <label class="f spanall">Task Description *<textarea name="desc" required placeholder="Describe the work to be done">${esc(t.desc)}</textarea></label>
+    <label class="f">Period / FY<input type="text" name="period" list="dl-period" value="${esc(t.period)}" placeholder="FY 2025-26"></label>
+    <label class="f">Due Date *<input type="date" name="due" required value="${esc(t.due)}"></label>
+    <label class="f">Priority<div class="seg" id="prio">${PRIORITIES.map(p => `<button type="button" data-p="${p}" class="${t.priority === p ? 'on' : ''}">${p === 'Urgent' ? '🔴' : p === 'High' ? '🟠' : '⚪'} ${p}</button>`).join('')}</div><input type="hidden" name="priority" value="${esc(t.priority)}"></label>
+    <label class="f">Note to Staff<input type="text" name="partnerNote" value="${esc(t.partnerNote)}" placeholder="Optional"></label>
+    <div class="row spanall" style="justify-content:flex-end">${ui.editTaskId ? '<button type="button" class="btn" id="tcancel">Cancel</button>' : ''}<button class="btn pri">${ui.editTaskId ? '💾 Update Task' : '📤 Allot to Staff'}</button></div>
+  </form>`;
+}
+function taskRow(t, opts = {}) {
+  return `<tr class="${isOverdue(t) ? 'od' : ''}">
+    <td><b>${esc(t.client)}</b>${t.period ? `<div class="small muted">${esc(t.period)}</div>` : ''}</td>
+    <td>${headIcon(t.head)} ${esc(t.head)}${t.sub ? `<div class="small muted">${esc(t.sub)}</div>` : ''}</td>
+    <td style="min-width:200px">${esc(t.desc)}${t.staffRemarks ? `<div class="small" style="color:var(--info);margin-top:3px">💬 ${esc(t.staffRemarks)}</div>` : ''}</td>
+    <td>${fmtD(t.due)}${isOverdue(t) ? `<div class="small" style="color:var(--bad);font-weight:700">${Math.round((new Date(today()) - new Date(t.due)) / 864e5)}d overdue</div>` : ''}</td>
+    <td>${prioPill(t.priority)}</td>
+    <td>${statusPill(t.status)}${t.seen ? '' : '<div class="small muted">Not seen yet</div>'}</td>
+    <td style="white-space:nowrap"><b>${fmtH(taskHours(t.id))}</b>${taskHours(t.id, today()) ? `<div class="small muted">today ${fmtH(taskHours(t.id, today()))}</div>` : ''}</td>
+    <td style="white-space:nowrap"><button class="btn sm" data-te="${t.id}">✏️</button> <button class="btn sm danger" data-td="${t.id}">🗑</button>${opts.extra || ''}</td></tr>`;
+}
+const TASK_TH = '<tr><th>Client</th><th>Work Head</th><th>Task</th><th>Due</th><th>Priority</th><th>Status</th><th>Time Spent</th><th></th></tr>';
+function wireTaskRowActions(goEdit) {
+  $$('[data-te]').forEach(b => b.onclick = () => { ui.editTaskId = b.dataset.te; goEdit ? go('allot') : render(); setTimeout(() => $('#tf')?.scrollIntoView({ behavior: 'smooth' }), 0); });
+  $$('[data-td]').forEach(b => b.onclick = () => { if (confirm('Delete this task?')) { S.tasks = S.tasks.filter(t => t.id !== b.dataset.td); save(); render(); } });
+}
+function viewAllot(m) {
+  const editing = ui.editTaskId ? S.tasks.find(t => t.id === ui.editTaskId) : null;
+  const recent = [...S.tasks].sort((a, b) => b.createdAt - a.createdAt).slice(0, 25);
+  m.innerHTML = `${datalists()}<div class="top"><div><h2>Allot New Work</h2><div class="muted">Assign tasks to ${esc(S.staffName)}. They'll see a notification badge on login.</div></div></div>
+  <div class="card"><div class="card-h"><h3>${editing ? '✏️ Edit Task' : '➕ New Task'}</h3></div>${taskForm(editing)}</div>
+  <div class="card"><div class="card-h"><h3>Recently Allotted</h3><span class="muted small">Showing latest ${recent.length} of ${S.tasks.length}</span></div>
+    ${recent.length ? `<div class="tbl"><table>${TASK_TH}${recent.map(t => taskRow(t)).join('')}</table></div>` : '<div class="empty">No tasks allotted yet.</div>'}</div>`;
+  const f = $('#tf');
+  wireHeadSub(f, '[name=head]', '[name=sub]');
+  $$('#prio button').forEach(b => b.onclick = () => { $$('#prio button').forEach(x => x.classList.toggle('on', x === b)); f.priority.value = b.dataset.p; });
+  $('#tcancel') && ($('#tcancel').onclick = () => { ui.editTaskId = null; render(); });
+  f.onsubmit = e => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(f)); v.client = v.client.trim(); v.desc = v.desc.trim();
+    if (editing) { Object.assign(editing, v, { updatedAt: Date.now() }); toast('Task updated'); }
+    else { S.tasks.push({ id: uid(), createdAt: Date.now(), status: 'New', seen: false, staffRemarks: '', ...v }); toast('Task allotted to ' + S.staffName); }
+    ui.editTaskId = null; save(); render();
+  };
+  wireTaskRowActions(false);
+}
+
+/* ================= PARTNER: Pending & Overdue ================= */
+function viewPending(m) {
+  const p = ui.pf, t0 = today(), wk = addDays(t0, 7);
+  const open = S.tasks.filter(t => t.status !== 'Completed');
+  let list = S.tasks.filter(t => {
+    if (p.status === 'open' ? t.status === 'Completed' : p.status && t.status !== p.status) return false;
+    if (p.overdue && !isOverdue(t)) return false;
+    if (p.client && t.client !== p.client) return false;
+    if (p.head && t.head !== p.head) return false;
+    if (p.prio && t.priority !== p.prio) return false;
+    if (p.q && !`${t.client} ${t.desc} ${t.sub} ${t.period} ${t.staffRemarks}`.toLowerCase().includes(p.q.toLowerCase())) return false;
+    return true;
+  }).sort((a, b) => (isOverdue(b) - isOverdue(a)) || sortTasks(a, b));
+
+  // Self-logged in-progress works (latest status per client+head+sub+desc, not linked to tasks)
+  const latest = {};
+  S.logs.filter(l => !l.taskId).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+    .forEach(l => latest[[l.client, l.head, l.sub, l.desc.trim().toLowerCase()].join('|')] = l);
+  let wip = Object.values(latest).filter(l => l.status === 'In Progress' &&
+    (!p.client || l.client === p.client) && (!p.head || l.head === p.head) &&
+    (!p.q || `${l.client} ${l.desc} ${l.sub}`.toLowerCase().includes(p.q.toLowerCase())));
+  if (p.overdue || p.prio || (p.status && p.status !== 'open' && p.status !== 'In Progress')) wip = [];
+
+  m.innerHTML = `<div class="top"><div><h2>Pending & Overdue Tracker</h2><div class="muted">All open works across clients.</div></div>
+    <button class="btn" id="csv">⬇ Export CSV</button></div>
+  <div class="stats">
+    <div class="stat"><div class="l">Open Tasks</div><div class="n">${open.length}</div></div>
+    <div class="stat"><div class="l">Overdue</div><div class="n" style="color:var(--bad)">${open.filter(isOverdue).length}</div></div>
+    <div class="stat"><div class="l">Due in 7 Days</div><div class="n" style="color:var(--warn)">${open.filter(t => t.due >= t0 && t.due <= wk).length}</div></div>
+    <div class="stat"><div class="l">Urgent Open</div><div class="n">${open.filter(t => t.priority === 'Urgent').length}</div></div>
+  </div>
+  <div class="card"><div class="grid g4" style="align-items:end">
+    <label class="f span2">Search<input type="text" id="pq" value="${esc(p.q)}" placeholder="Client, task, remarks…"></label>
+    <label class="f">Client<select id="pc"><option value="">All clients</option>${clients().map(c => `<option ${c === p.client ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+    <label class="f">Work Head<select id="ph"><option value="">All heads</option>${headOptions(p.head)}</select></label>
+    <label class="f">Priority<select id="pp"><option value="">All</option>${PRIORITIES.map(x => `<option ${x === p.prio ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    <label class="f">Status<select id="ps"><option value="open">All open</option>${TASK_STATUS.map(x => `<option ${x === p.status ? 'selected' : ''}>${x}</option>`).join('')}<option value="" ${p.status === '' ? 'selected' : ''}>Everything</option></select></label>
+    <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-bottom:8px"><input type="checkbox" id="po" ${p.overdue ? 'checked' : ''}> Overdue only</label>
+    <div class="row" style="padding-bottom:2px"><button class="btn sm" id="preset">Reset filters</button></div>
+  </div></div>
+  <div class="card"><div class="card-h"><h3>Allotted Tasks</h3><span class="muted small">${list.length} result${list.length === 1 ? '' : 's'}</span></div>
+    ${list.length ? `<div class="tbl"><table>${TASK_TH}${list.map(t => taskRow(t)).join('')}</table></div>` : '<div class="empty">Nothing matches these filters.</div>'}</div>
+  <div class="card"><div class="card-h"><h3>In-Progress Works Logged by Staff</h3><span class="muted small">Self-logged works whose latest status is In Progress</span></div>
+    ${wip.length ? `<div class="tbl"><table><tr><th>Client</th><th>Work Head</th><th>Work</th><th>Last Logged</th><th>Staff Remarks</th></tr>
+      ${wip.sort((a, b) => a.date.localeCompare(b.date)).map(l => `<tr><td><b>${esc(l.client)}</b>${l.period ? `<div class="small muted">${esc(l.period)}</div>` : ''}</td><td>${headIcon(l.head)} ${esc(l.head)}${l.sub ? `<div class="small muted">${esc(l.sub)}</div>` : ''}</td><td>${esc(l.desc)}</td><td>${fmtD(l.date)}</td><td>${esc(l.remarks || '—')}</td></tr>`).join('')}</table></div>` : '<div class="empty">None.</div>'}</div>`;
+
+  const upd = (k, v) => { p[k] = v; render(); };
+  let qt; $('#pq').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { p.q = e.target.value; render(); const i = $('#pq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
+  $('#pc').onchange = e => upd('client', e.target.value);
+  $('#ph').onchange = e => upd('head', e.target.value);
+  $('#pp').onchange = e => upd('prio', e.target.value);
+  $('#ps').onchange = e => upd('status', e.target.value);
+  $('#po').onchange = e => upd('overdue', e.target.checked);
+  $('#preset').onclick = () => { ui.pf = { q: '', client: '', head: '', prio: '', status: 'open', overdue: false }; render(); };
+  $('#csv').onclick = () => {
+    const rows = [['Client', 'Work Head', 'Sub-category', 'Task', 'Period', 'Due Date', 'Priority', 'Status', 'Overdue', 'Time Spent (hrs)', 'Staff Remarks', 'Allotted On']]
+      .concat(list.map(t => [t.client, t.head, t.sub, t.desc, t.period, t.due, t.priority, t.status, isOverdue(t) ? 'Yes' : '', taskHours(t.id) || '', t.staffRemarks, new Date(t.createdAt).toLocaleDateString('en-IN')]));
+    const csv = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+    a.download = `pending-works-${today()}.csv`; a.click();
+  };
+  wireTaskRowActions(true);
+}
+
+/* ================= Import (backup restore / task files) ================= */
+function importData(text) {
+  let d;
+  try { d = JSON.parse(String(text).replace(/^﻿/, '').trim()); } catch (_) { d = null; }
+  if (!d || !Array.isArray(d.tasks)) return modal(`<h3>⚠ Not a valid import file</h3><p>The file must be a tracker backup or task file (.json). Nothing was changed.</p><div class="row" style="justify-content:flex-end"><button class="btn" id="mc">OK</button></div>`, mm => $('#mc', mm).onclick = closeModal);
+  d.logs = Array.isArray(d.logs) ? d.logs : []; d.eod = d.eod || {}; d.deleted = d.deleted || {}; d.v = d.v || 1;
+  const cnt = (arr, cur) => { let n = 0, u = 0, same = 0; arr.forEach(x => { const y = cur.find(z => z.id === x.id); if (!y) n++; else if (recSig(x) !== recSig(y)) u++; else same++; }); return { n, u, same }; };
+  const ct = cnt(d.tasks, S.tasks), cl = cnt(d.logs, S.logs);
+  modal(`<h3>⬆ Import into this device</h3>
+    <table><tr><th></th><th>New</th><th>Updated</th><th>Already same</th></tr>
+      <tr><td>Allotted tasks</td><td><b>${ct.n}</b></td><td>${ct.u}</td><td>${ct.same}</td></tr>
+      <tr><td>Work-log entries</td><td><b>${cl.n}</b></td><td>${cl.u}</td><td>${cl.same}</td></tr></table>
+    <p class="small muted">New items are added. Items that already exist here are replaced with the version in the file. Nothing else is removed.</p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" id="mc">Cancel</button><button class="btn pri" id="mi">Import</button></div>`, mm => {
+    $('#mc', mm).onclick = closeModal;
+    $('#mi', mm).onclick = () => {
+      const ids = new Set(d.tasks.concat(d.logs).map(x => x.id));
+      const keep = arr => arr.filter(x => !ids.has(x.id));
+      S.tasks = keep(S.tasks).concat(d.tasks.map(x => ({ ...x })));
+      S.logs = keep(S.logs).concat(d.logs.map(x => ({ ...x })));
+      Object.keys(d.eod).forEach(k => { if (!S.eod[k]) S.eod[k] = d.eod[k]; });
+      ids.forEach(id => { delete S.deleted[id]; delete sigs.r[id]; });   // explicit import revives deleted items and marks them changed
+      save(); render();
+      toast(`Imported: ${ct.n + cl.n} new, ${ct.u + cl.u} updated`);
+    };
+  });
+}
+
+/* ================= Settings ================= */
+function viewSettings(m) {
+  const isP = role === 'partner';
+  m.innerHTML = `<div class="top"><div><h2>Settings</h2></div></div>
+  <div class="card"><div class="card-h"><h3>👤 Profile & PIN</h3></div>
+    <form id="sp" class="grid g3">
+      ${isP ? `<label class="f">Firm Name<input type="text" name="firmName" value="${esc(S.firmName)}"></label>` : ''}
+      ${isP ? `<label class="f">Partner Name<input type="text" name="partnerName" value="${esc(S.partnerName)}"></label>` : ''}
+      <label class="f">Staff Name<input type="text" name="staffName" value="${esc(S.staffName)}"></label>
+      <label class="f">New ${isP ? 'Partner' : 'Staff'} PIN<input type="password" name="pin" inputmode="numeric" placeholder="Leave blank to keep"></label>
+      ${isP ? `<label class="f">Reset Staff PIN<input type="password" name="spin" inputmode="numeric" placeholder="Leave blank to keep"></label>` : ''}
+      <div class="row spanall" style="justify-content:flex-end"><button class="btn pri">Save</button></div>
+    </form></div>
+  ${isP ? `<div class="card"><div class="card-h"><h3>📂 Work Heads & Sub-Categories</h3><span class="small muted">Add custom heads or sub-categories</span></div>
+    <div id="heads">${S.heads.map((h, i) => `<div class="item"><div class="item-h"><div class="t">${headIcon(h.name)} ${esc(h.name)}</div>
+      ${DEFAULT_HEADS.some(d => d.name === h.name) ? '' : `<button class="btn sm danger" data-hdel="${i}">Remove head</button>`}</div>
+      <div class="chips" style="margin-top:8px">${h.subs.map((s, j) => `<span class="chip">${esc(s)}<button title="Remove" data-sdel="${i}:${j}">×</button></span>`).join('')}</div>
+      <div class="row" style="margin-top:8px"><input type="text" placeholder="Add sub-category" data-snew="${i}" style="max-width:280px"><button class="btn sm" data-sadd="${i}">+ Add</button></div></div>`).join('')}</div>
+    <div class="row" style="margin-top:6px"><input type="text" id="hnew" placeholder="New Work Head (e.g. FEMA / Project Reports)" style="max-width:340px"><button class="btn pri sm" id="hadd">+ Add Work Head</button></div>
+  </div>` : ''}
+  <div class="card"><div class="card-h"><h3>☁ Cloud Sync (shared Google Sheet)</h3><span class="small muted">Lets Staff & Partner work on different devices</span></div>
+    ${syncFormHtml()}
+    ${isP ? `<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">One-time setup (Partner, ~5 minutes)</summary>
+      <ol class="steps">
+        <li>In your Google account, create a new <b>Google Sheet</b> (e.g. "CA Work Tracker Data").</li>
+        <li>In that sheet open <b>Extensions → Apps Script</b>. Delete the sample code and paste the script below (<b>Copy script</b> button).</li>
+        <li>On the first line, change <code>CHANGE-ME</code> to your own long secret phrase. This is the <b>Sync Key</b>.</li>
+        <li>Click <b>Deploy → New deployment</b> → type <b>Web app</b>. Set <i>Execute as</i>: <b>Me</b>, <i>Who has access</i>: <b>Anyone</b>. Click Deploy, allow the permissions, and copy the <b>Web app URL</b>.</li>
+        <li>Paste the URL and Sync Key above and click <b>Connect</b>. Data already on this device is uploaded.</li>
+        <li>On the Staff device, on the login screen click <b>☁ Cloud sync setup</b> and enter the same URL and key.</li>
+      </ol>
+      <p class="small muted">The Sheet also gets readable <b>Work Log</b> and <b>Allotted Tasks</b> tabs, refreshed on every sync. Without the Sync Key the URL returns nothing. If you edit the script later, use <b>Deploy → Manage deployments → Edit → New version</b> so the URL stays the same.</p>
+      <div class="row" style="margin-bottom:8px"><button type="button" class="btn pri sm" id="copyGs">📋 Copy script</button></div>
+      <textarea readonly rows="10" style="font-family:Consolas,monospace;font-size:12px" id="gsCode">${esc(appsScript())}</textarea>
+    </details>` : ''}
+  </div>
+  <div class="card"><div class="card-h"><h3>💾 Data Backup</h3></div>
+    <p class="muted" style="margin-top:0">All data is stored in this browser on this device. Export a backup regularly; import it on another device to move data.</p>
+    <div class="row"><button class="btn" id="exp">⬇ Export Backup (JSON)</button>
+      <label class="btn">⬆ Import / Merge File<input type="file" id="imp" hidden></label><button class="btn" id="impPaste">📋 Paste Import Data</button></div></div>`;
+
+  $('#sp').onsubmit = e => {
+    e.preventDefault(); const v = Object.fromEntries(new FormData(e.target));
+    if (v.firmName !== undefined) S.firmName = v.firmName.trim() || S.firmName;
+    S.staffName = v.staffName.trim() || S.staffName;
+    if (v.partnerName !== undefined) S.partnerName = v.partnerName.trim() || S.partnerName;
+    if (v.pin) { if (v.pin.length < 4) return alert('PIN must be at least 4 characters.'); S.pins[role] = v.pin; }
+    if (v.spin) { if (v.spin.length < 4) return alert('PIN must be at least 4 characters.'); S.pins.staff = v.spin; }
+    save(); render(); toast('Settings saved');
+  };
+  wireSyncForm(m);
+  $('#copyGs') && ($('#copyGs').onclick = async () => toast(await copyText(appsScript()) ? 'Script copied' : 'Copy failed – select the text manually'));
+  $('#exp').onclick = () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }));
+    a.download = `ca-work-tracker-backup-${today()}.json`; a.click();
+  };
+  $('#imp').onchange = e => { const file = e.target.files[0]; e.target.value = ''; if (file) file.text().then(importData, () => alert('Could not read the file.')); };
+  $('#impPaste').onclick = () => modal(`<h3>📋 Paste import data</h3><p class="muted small" style="margin-top:0">Open the .json file in Notepad, select all (Ctrl+A), copy, and paste here.</p>
+    <textarea id="pasteTxt" rows="10" style="font-family:Consolas,monospace;font-size:12px"></textarea>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="mc">Cancel</button><button class="btn pri" id="mi">Continue</button></div>`, mm => {
+    $('#mc', mm).onclick = closeModal; $('#mi', mm).onclick = () => importData($('#pasteTxt', mm).value);
+  });
+  if (!isP) return;
+  $$('[data-sadd]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.sadd, inp = $(`[data-snew="${i}"]`), v = inp.value.trim();
+    if (v && !S.heads[i].subs.includes(v)) { S.heads[i].subs.push(v); save(); render(); }
+  });
+  $$('[data-snew]').forEach(inp => inp.onkeydown = e => { if (e.key === 'Enter') $(`[data-sadd="${inp.dataset.snew}"]`).click(); });
+  $$('[data-sdel]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.sdel.split(':').map(Number); S.heads[i].subs.splice(j, 1); save(); render(); });
+  $$('[data-hdel]').forEach(b => b.onclick = () => { if (confirm('Remove this work head? Existing entries keep their label.')) { S.heads.splice(+b.dataset.hdel, 1); save(); render(); } });
+  $('#hadd').onclick = () => { const v = $('#hnew').value.trim(); if (v && !S.heads.some(h => h.name.toLowerCase() === v.toLowerCase())) { S.heads.push({ name: v, subs: [] }); save(); render(); } };
+  $('#hnew').onkeydown = e => { if (e.key === 'Enter') $('#hadd').click(); };
+}
+
+/* ================= Google Apps Script backend (copied into the Partner's Sheet) ================= */
+function appsScript() {
+  return `var SYNC_KEY = 'CHANGE-ME'; // <-- set your own secret phrase (the Sync Key)
+
+// Audit & CA Work Tracker – sync backend. Stores the shared data in this Google Sheet.
+function doPost(e) {
+  var body = JSON.parse(e.postData.contents || '{}');
+  if (SYNC_KEY === 'CHANGE-ME') return out_({ error: 'Set SYNC_KEY in the Apps Script first' });
+  if (body.key !== SYNC_KEY) return out_({ error: 'Wrong Sync Key' });
+  if (!body.state) return out_({ state: read_() });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var merged = mergeState(read_(), body.state);
+    write_(merged);
+    try { mirror_(merged); } catch (err) {}
+    return out_({ state: merged });
+  } finally { lock.releaseLock(); }
+}
+function doGet() { return out_({ ok: true, app: 'CA Work Tracker sync' }); }
+
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function store_() {
+  var ss = SpreadsheetApp.getActive();
+  var sh = ss.getSheetByName('_store');
+  if (!sh) { sh = ss.insertSheet('_store'); sh.hideSheet(); }
+  return sh;
+}
+function read_() {
+  var sh = store_(), n = sh.getLastRow();
+  if (!n) return null;
+  var txt = sh.getRange(1, 1, n, 1).getValues().map(function (r) { return r[0]; }).join('');
+  return txt ? JSON.parse(txt) : null;
+}
+function write_(state) {
+  var sh = store_(), txt = JSON.stringify(state), rows = [];
+  for (var i = 0; i < txt.length; i += 40000) rows.push(["'" + txt.substr(i, 40000)]);
+  sh.clearContents();
+  if (rows.length) sh.getRange(1, 1, rows.length, 1).setValues(rows);
+}
+function cell_(v) { v = v == null ? '' : v; return typeof v === 'string' && /^[=+\\-@]/.test(v) ? "'" + v : v; }
+function mirror_(s) {
+  var ss = SpreadsheetApp.getActive();
+  function put(name, head, rows) {
+    var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+    sh.clearContents();
+    var data = [head].concat(rows.map(function (r) { return r.map(cell_); }));
+    sh.getRange(1, 1, data.length, head.length).setValues(data);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, head.length).setFontWeight('bold');
+  }
+  var logs = s.logs.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+  put('Work Log', ['Date', 'Client', 'Work Head', 'Sub-category', 'Description', 'Period/FY', 'Status', 'Hours', 'Staff Remarks', 'EOD Submitted', 'Review', 'Partner Remark'],
+    logs.map(function (l) { var e = s.eod[l.date], r = l.review || {};
+      return [l.date, l.client, l.head, l.sub, l.desc, l.period, l.status, l.hours, l.remarks, e && e.submittedAt ? 'Yes' : 'No', r.status || 'Pending', r.remark]; }));
+  var tasks = s.tasks.slice().sort(function (a, b) { return (a.due || '') < (b.due || '') ? -1 : 1; });
+  var hrs = {};
+  s.logs.forEach(function (l) { if (l.taskId) hrs[l.taskId] = (hrs[l.taskId] || 0) + (Number(l.hours) || 0); });
+  put('Allotted Tasks', ['Client', 'Work Head', 'Sub-category', 'Task', 'Period/FY', 'Due Date', 'Priority', 'Status', 'Time Spent (hrs)', 'Staff Remarks', 'Partner Note', 'Allotted On'],
+    tasks.map(function (t) { return [t.client, t.head, t.sub, t.desc, t.period, t.due, t.priority, t.status, hrs[t.id] || '', t.staffRemarks, t.partnerNote, new Date(t.createdAt)]; }));
+}
+
+// Same merge logic as the web app: newest edit of each record wins, deletions win.
+${mergeState.toString()}
+`;
+}
+
+// Keep views in sync if the app is open in another tab on the same PC
+window.addEventListener('storage', e => { if (e.key === KEY) { S = load(); snapshot(); softRender(); } });
+$('#syncPill').onclick = () => syncOn() ? doSync() : (role ? go('settings') : $('#syncLink')?.click());
+setInterval(() => { if (!document.hidden && syncOn()) doSync(); }, 30000);
+window.addEventListener('focus', () => syncOn() && doSync());
+try { localStorage.setItem('caWT.test', '1'); localStorage.removeItem('caWT.test'); }
+catch (e) { document.body.insertAdjacentHTML('afterbegin', '<div style="background:#c01048;color:#fff;padding:10px 16px;font-weight:600;position:relative;z-index:99">⚠ This browser view cannot save data. Open index.html directly in Chrome or Edge (right-click → Open with → Chrome).</div>'); }
+render();
+if (syncOn()) doSync();
+</script>
+</body>
+</html>
