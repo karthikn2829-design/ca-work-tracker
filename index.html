@@ -73,6 +73,8 @@ textarea{resize:vertical;min-height:64px}
 .p-ok{background:var(--ok-bg);color:var(--ok)}.p-warn{background:var(--warn-bg);color:var(--warn)}
 .p-bad{background:var(--bad-bg);color:var(--bad)}.p-info{background:var(--info-bg);color:var(--info)}
 .p-gray{background:var(--gray-bg);color:#475467}
+.p-rev{background:#f1e8ff;color:#6b21a8}
+.item.rev{border-left:4px solid #9333ea}
 .badge{background:#f04438;color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px;min-width:20px;text-align:center}
 
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
@@ -110,6 +112,7 @@ tr.od td{background:#fff5f7}
 .modal-bg{position:fixed;inset:0;background:rgba(16,24,40,.5);display:grid;place-items:center;padding:16px;z-index:50}
 .modal{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:560px;max-height:90vh;overflow:auto}
 .modal h3{margin-bottom:12px}
+.toast-undo{margin-left:14px;background:#fff;color:#101828;border:0;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#101828;color:#fff;padding:10px 18px;border-radius:10px;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.25);font-weight:600}
 #syncPill{position:fixed;right:14px;bottom:14px;z-index:40;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
 .sync-ok{color:var(--ok)}.sync-err{color:var(--bad);border-color:#f4b4c6!important}.sync-busy{color:var(--info)}.sync-off{color:var(--muted)}
@@ -141,7 +144,8 @@ pre.wa{white-space:pre-wrap;background:#f0fdf4;border:1px solid #bbf7d0;border-r
 /* ================= Data & storage ================= */
 const KEY = 'caWorkTracker.v1';
 const PRIORITIES = ['Urgent', 'High', 'Normal'];
-const TASK_STATUS = ['New', 'In Progress', 'On Hold', 'Completed'];
+const TASK_STATUS = ['New', 'In Progress', 'Pending Review', 'On Hold', 'Completed'];
+const isClosedForStaff = t => t.status === 'Completed' || t.status === 'Pending Review';
 const LOG_STATUS = ['Completed', 'In Progress'];
 const DEFAULT_HEADS = [
   { name: 'Audit', subs: ['Statutory Audit', 'Tax Audit u/s 44AB', 'Internal Audit', 'Working Papers'] },
@@ -298,10 +302,10 @@ const fmtD = s => { if (!s) return '—'; const [y, m, d] = s.split('-').map(Num
 const fmtDT = t => t ? new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 const headIcon = h => HEAD_ICONS[h] || '📁';
 const clients = () => [...new Set([...S.logs.map(l => l.client), ...S.tasks.map(t => t.client)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
-const isOverdue = t => t.status !== 'Completed' && t.due && t.due < today();
+const isOverdue = t => !isClosedForStaff(t) && t.due && t.due < today();
 const prioRank = p => ({ Urgent: 0, High: 1, Normal: 2 }[p] ?? 3);
 const prioPill = p => `<span class="pill ${p === 'Urgent' ? 'p-bad' : p === 'High' ? 'p-warn' : 'p-gray'}">${esc(p)}</span>`;
-const statusPill = s => `<span class="pill ${s === 'Completed' ? 'p-ok' : s === 'In Progress' ? 'p-info' : s === 'On Hold' ? 'p-warn' : s === 'New' ? 'p-bad' : 'p-gray'}">${esc(s)}</span>`;
+const statusPill = s => `<span class="pill ${s === 'Completed' ? 'p-ok' : s === 'In Progress' ? 'p-info' : s === 'On Hold' ? 'p-warn' : s === 'Pending Review' ? 'p-rev' : s === 'New' ? 'p-bad' : 'p-gray'}">${esc(s)}</span>`;
 const reviewPill = l => l.review?.status === 'Approved' ? '<span class="pill p-ok">✔ Approved</span>' : l.review?.remark ? '<span class="pill p-warn">Remarked</span>' : '<span class="pill p-gray">Review pending</span>';
 function periodOptions() {
   const now = new Date(), y = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1, out = [];
@@ -312,10 +316,44 @@ function periodOptions() {
   return out;
 }
 
-function toast(msg) {
+function toast(msg, withUndo) {
+  $$('.toast').forEach(x => x.remove());
   const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
-  document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
+  if (withUndo && undoStack.length) {
+    const b = document.createElement('button'); b.textContent = '↶ Undo'; b.className = 'toast-undo';
+    b.onclick = () => { t.remove(); undoLast(); }; t.appendChild(b);
+  }
+  document.body.appendChild(t); setTimeout(() => t.remove(), withUndo ? 8000 : 2200);
 }
+
+/* ---- Undo for work-log changes (record-level, so other people's synced changes are never touched) ---- */
+let undoStack = [];
+function snapMap() { const m = {}; S.logs.forEach(r => m['logs:' + r.id] = JSON.stringify(r)); S.tasks.forEach(r => m['tasks:' + r.id] = JSON.stringify(r)); return m; }
+const beginUndo = label => ({ label, before: snapMap() });
+function commitUndo(cp) {
+  const after = snapMap(), diff = {};
+  new Set([...Object.keys(cp.before), ...Object.keys(after)]).forEach(k => { if (cp.before[k] !== after[k]) diff[k] = cp.before[k] ?? null; });
+  if (Object.keys(diff).length) { undoStack.push({ label: cp.label, diff }); if (undoStack.length > 20) undoStack.shift(); }
+}
+function undoLast() {
+  const u = undoStack[undoStack.length - 1]; if (!u) return;
+  const dates = Object.entries(u.diff).filter(([k]) => k.startsWith('logs:')).flatMap(([k, b]) => {
+    const cur = S.logs.find(r => 'logs:' + r.id === k); return [cur && cur.date, b && JSON.parse(b).date];
+  }).filter(Boolean);
+  const locked = dates.find(d => S.eod[d]?.submittedAt);
+  if (locked) return alert(`Can't undo: the EOD for ${fmtD(locked)} is already submitted. Withdraw it on Today's Work Log first.`);
+  undoStack.pop();
+  Object.entries(u.diff).forEach(([k, before]) => {
+    const [coll, id] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
+    S[coll] = S[coll].filter(r => r.id !== id);
+    if (before !== null) S[coll].push(JSON.parse(before));
+  });
+  ui.editLogId = null; ui.prefill = null;
+  save(); render(); toast('Undone: ' + u.label);
+}
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && role === 'staff' && undoStack.length && !document.activeElement?.matches('input,textarea,select')) { e.preventDefault(); undoLast(); }
+});
 function modal(html, onMount) {
   const L = $('#layer');
   L.innerHTML = `<div class="modal-bg"><div class="modal">${html}</div></div>`;
@@ -353,12 +391,13 @@ let ui = { logDate: today(), prefill: null, editLogId: null, editTaskId: null,
 
 const NAV = {
   staff: [['log', '📝', "Today's Work Log"], ['tasks', '📌', 'My Allotted Tasks'], ['history', '🗂️', 'My History'], ['settings', '⚙️', 'Settings']],
-  partner: [['review', '✅', 'EOD Review'], ['allot', '➕', 'Allot New Work'], ['pending', '⏰', 'Pending & Overdue'], ['settings', '⚙️', 'Settings']]
+  partner: [['review', '✅', 'EOD Review'], ['taskreview', '🔎', 'Tasks for My Review'], ['allot', '➕', 'Allot New Work'], ['pending', '⏰', 'Pending & Overdue'], ['settings', '⚙️', 'Settings']]
 };
 function badgeFor(v) {
   if (role === 'staff' && v === 'tasks') return S.tasks.filter(t => !t.seen && t.status !== 'Completed').length;
   if (role === 'partner' && v === 'review') return S.logs.filter(l => S.eod[l.date]?.submittedAt && l.review?.status !== 'Approved' && !l.review?.remark).length;
   if (role === 'partner' && v === 'pending') return S.tasks.filter(isOverdue).length;
+  if (role === 'partner' && v === 'taskreview') return S.tasks.filter(t => t.status === 'Pending Review').length;
   return 0;
 }
 function go(v) { view = v; sessionStorage.setItem('caView', v); render(); window.scrollTo(0, 0); }
@@ -384,7 +423,7 @@ function render() {
   </div>`;
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   $('#logout').onclick = logout;
-  const V = { log: viewLog, tasks: viewTasks, history: viewHistory, settings: viewSettings, review: viewReview, allot: viewAllot, pending: viewPending };
+  const V = { log: viewLog, tasks: viewTasks, history: viewHistory, settings: viewSettings, review: viewReview, taskreview: viewTaskReview, allot: viewAllot, pending: viewPending };
   V[view]($('#main'));
 }
 
@@ -450,7 +489,7 @@ function logForm(pre) {
 function syncTaskFromLog(l) {
   if (!l.taskId) return;
   const t = S.tasks.find(x => x.id === l.taskId); if (!t) return;
-  if (l.status === 'Completed') t.status = 'Completed';
+  if (l.status === 'Completed') { if (t.status !== 'Pending Review') t.status = 'Completed'; }
   else if (t.status === 'New') t.status = 'In Progress';
   if (l.remarks) t.staffRemarks = l.remarks;
   t.updatedAt = Date.now();
@@ -464,6 +503,7 @@ function viewLog(m) {
   const newTasks = S.tasks.filter(t => !t.seen && t.status !== 'Completed').length;
   m.innerHTML = `${datalists()}
   <div class="top"><div><h2>Today's Work Log</h2><div class="muted">Log works completed or in progress, then submit your EOD.</div></div>
+    ${undoStack.length ? `<button class="btn" id="undoBtn" title="Ctrl+Z">↶ Undo: ${esc(undoStack[undoStack.length - 1].label)}</button>` : ''}
     <label class="f" style="min-width:170px">Log Date<input type="date" id="logDate" value="${d}" max="${today()}"></label></div>
   ${newTasks ? `<div class="card" style="background:#fff8f0;border-color:#fdd9a8;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div>🔔 <b>${newTasks} new task${newTasks > 1 ? 's' : ''}</b> allotted by ${esc(S.partnerName)}.</div><button class="btn sm" data-go2="tasks">View tasks →</button></div>` : ''}
   <div class="card eodbar">
@@ -490,14 +530,19 @@ function viewLog(m) {
       const v = Object.fromEntries(new FormData(f));
       v.client = v.client.trim(); v.desc = v.desc.trim();
       if (!v.client || !v.desc) return;
+      const cp = beginUndo(editing ? `edit (${v.client})` : `add (${v.client})`);
       if (editing) Object.assign(editing, v, { updatedAt: Date.now() });
       else S.logs.push({ id: uid(), date: d, createdAt: Date.now(), review: { status: 'Pending' }, ...v });
       syncTaskFromLog(editing || S.logs[S.logs.length - 1]);
-      ui.editLogId = null; ui.prefill = null; save(); render(); toast(editing ? 'Entry updated' : 'Work logged');
+      ui.editLogId = null; ui.prefill = null; save(); commitUndo(cp); render(); toast(editing ? 'Entry updated' : 'Work logged', true);
     };
   }
   $$('[data-edit]').forEach(b => b.onclick = () => { ui.editLogId = b.dataset.edit; ui.prefill = null; render(); $('#logf')?.scrollIntoView({ behavior: 'smooth' }); });
-  $$('[data-del]').forEach(b => b.onclick = () => { if (confirm('Delete this entry?')) { S.logs = S.logs.filter(l => l.id !== b.dataset.del); save(); render(); } });
+  $$('[data-del]').forEach(b => b.onclick = () => {
+    const l = S.logs.find(x => x.id === b.dataset.del), cp = beginUndo(`delete (${l.client})`);
+    S.logs = S.logs.filter(x => x.id !== l.id); save(); commitUndo(cp); render(); toast('Entry deleted', true);
+  });
+  $('#undoBtn') && ($('#undoBtn').onclick = undoLast);
   $('#submitEod') && ($('#submitEod').onclick = () => {
     if (!confirm(`Submit EOD for ${fmtD(d)} with ${logs.length} entries? Entries will be locked for Partner review.`)) return;
     S.eod[d] = { submittedAt: Date.now() }; save(); render(); showWa(d); toast('EOD submitted for review');
@@ -514,13 +559,14 @@ function waSummary(d) {
   const line = (l, i) => `${i + 1}. *${l.client}* – ${l.head}${l.sub ? ' / ' + l.sub : ''}${l.period ? ' (' + l.period + ')' : ''}\n    ${l.desc.replace(/\n+/g, '; ')}${l.hours ? ` [${l.hours}h]` : ''}${l.remarks ? `\n    _Note: ${l.remarks}_` : ''}`;
   const done = logs.filter(l => l.status === 'Completed'), wip = logs.filter(l => l.status !== 'Completed');
   const hrs = logs.reduce((s, l) => s + (+l.hours || 0), 0);
-  const open = S.tasks.filter(t => t.status !== 'Completed'), od = open.filter(isOverdue);
+  const open = S.tasks.filter(t => !isClosedForStaff(t)), od = open.filter(isOverdue), rev = S.tasks.filter(t => t.status === 'Pending Review');
   let s = `*EOD Report – ${fmtD(d)}*\n👤 ${S.staffName}\n📤 To: ${S.partnerName}\n`;
   s += `\n✅ *Completed (${done.length})*\n` + (done.length ? done.map(line).join('\n') : '—');
   s += `\n\n⏳ *In Progress (${wip.length})*\n` + (wip.length ? wip.map(line).join('\n') : '—');
   s += `\n\n⏱ Total time: ${hrs} h`;
   s += `\n📌 Allotted tasks open: ${open.length}${od.length ? ` (⚠️ ${od.length} overdue)` : ''}`;
   if (od.length) s += '\n' + od.map(t => `   • ${t.client} – ${t.sub || t.head} (due ${fmtD(t.due)})`).join('\n');
+  if (rev.length) s += `\n🔎 Awaiting your review: ${rev.length}\n` + rev.map(t => `   • ${t.client} – ${t.desc}`).join('\n');
   return s;
 }
 function showWa(d) {
@@ -555,11 +601,13 @@ function viewTasks(m) {
   const list = S.tasks.filter(t => filter === 'all' || (filter === 'open' ? t.status !== 'Completed' : t.status === 'Completed')).sort(sortTasks);
   m.innerHTML = `<div class="top"><div><h2>My Allotted Tasks</h2><div class="muted">Tasks assigned by ${esc(S.partnerName)}. Update status & remarks here.</div></div>
     <div class="seg">${[['open', 'Open'], ['done', 'Completed'], ['all', 'All']].map(([k, l]) => `<button data-tf="${k}" class="${filter === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-  ${list.length ? list.map(t => `<div class="item ${unseen.has(t.id) ? 'new' : ''} ${isOverdue(t) ? 'overdue' : ''}">
+  ${list.length ? list.map(t => `<div class="item ${unseen.has(t.id) ? 'new' : ''} ${isOverdue(t) ? 'overdue' : ''} ${t.status === 'Pending Review' ? 'rev' : ''}">
     <div class="item-h"><div><div class="t">${unseen.has(t.id) ? '<span class="pill p-bad">NEW</span> ' : ''}${headIcon(t.head)} ${esc(t.client)}</div>
       <div class="meta"><span>${esc(t.head)}${t.sub ? ' › ' + esc(t.sub) : ''}</span>${t.period ? `<span>📅 ${esc(t.period)}</span>` : ''}<span style="${isOverdue(t) ? 'color:var(--bad);font-weight:700' : ''}">⏰ Due ${fmtD(t.due)}${isOverdue(t) ? ' (OVERDUE)' : ''}</span><span>Allotted ${fmtDT(t.createdAt)}</span><span>⏱ Total so far: <b>${fmtH(taskHours(t.id))}</b></span></div></div>
       <div class="row">${prioPill(t.priority)} ${statusPill(t.status)}</div></div>
     <div class="desc">${esc(t.desc)}</div>
+    ${t.reviewRemark ? `<div class="rv" style="border-color:#d8b4fe;background:#faf5ff"><b>${t.reviewResult === 'sent_back' ? '↩ Sent back' : '🔎 Review remark'} by ${esc(S.partnerName)}:</b> ${esc(t.reviewRemark)} <span class="muted small">${fmtDT(t.reviewedAt)}</span></div>` : ''}
+    ${t.status === 'Pending Review' ? `<div class="small" style="color:#6b21a8;margin-top:6px">🔎 Sent for ${esc(S.partnerName)}'s review ${fmtDT(t.reviewRequestedAt)}</div>` : ''}
     ${t.partnerNote ? `<div class="rv"><b>Note from ${esc(S.partnerName)}:</b> ${esc(t.partnerNote)}</div>` : ''}
     <div class="grid g4" style="margin-top:10px;align-items:end">
       <label class="f">Status<select data-ts="${t.id}">${TASK_STATUS.map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
@@ -569,7 +617,7 @@ function viewTasks(m) {
     </div></div>`).join('') : '<div class="card empty">No tasks here. 🎉</div>'}`;
   $$('[data-tf]').forEach(b => b.onclick = () => { ui.taskFilter = b.dataset.tf; render(); });
   $$('[data-tsave]').forEach(b => b.onclick = () => {
-    const t = S.tasks.find(x => x.id === b.dataset.tsave), d = today();
+    const t = S.tasks.find(x => x.id === b.dataset.tsave), d = today(), cp = beginUndo(`task update (${t.client})`);
     const hv = parseHours($(`[data-th="${t.id}"]`).value);
     if (Number.isNaN(hv)) return alert('Enter time in hours, e.g. 1.5 or 1:30 (max 24).');
     const status = $(`[data-ts="${t.id}"]`).value, remarks = $(`[data-tr="${t.id}"]`).value.trim();
@@ -578,7 +626,7 @@ function viewTasks(m) {
     const timeChanged = hv !== null && Math.abs(hv - cur) > 1e-9;
     if ((timeChanged || (todays.length && status !== t.status)) && S.eod[d]?.submittedAt)
       return alert("Today's EOD is already submitted. Withdraw it on Today's Work Log to change today's time or status.");
-    const logStatus = status === 'Completed' ? 'Completed' : 'In Progress';
+    const logStatus = isClosedForStaff({ status }) ? 'Completed' : 'In Progress';
     if (timeChanged) {
       if (todays.length) {
         const others = todays.slice(1).reduce((s, l) => s + (+l.hours || 0), 0), h = Math.max(0, hv - others);
@@ -589,8 +637,9 @@ function viewTasks(m) {
       }
     }
     S.logs.filter(l => l.taskId === t.id && l.date === d).forEach(l => { l.status = logStatus; if (remarks) l.remarks = remarks; });
+    if (status === 'Pending Review' && t.status !== 'Pending Review') t.reviewRequestedAt = Date.now();
     t.status = status; t.staffRemarks = remarks;
-    save(); render(); toast(timeChanged ? `Saved · ${fmtH(hv)} logged today` : 'Task updated');
+    save(); commitUndo(cp); render(); toast(timeChanged ? `Saved · ${fmtH(hv)} logged today` : 'Task updated', true);
   });
   $$('[data-tlog]').forEach(b => b.onclick = () => {
     const t = S.tasks.find(x => x.id === b.dataset.tlog);
@@ -692,6 +741,41 @@ function viewReview(m) {
     });
   });
   $('#apprAll') && ($('#apprAll').onclick = () => { if (!confirm(`Approve ${pend.length} pending entries?`)) return; pend.forEach(l => l.review = { ...l.review, status: 'Approved', at: Date.now() }); save(); render(); toast('All approved'); });
+}
+
+/* ================= PARTNER: Tasks for review ================= */
+function viewTaskReview(m) {
+  const list = S.tasks.filter(t => t.status === 'Pending Review').sort((a, b) => (a.reviewRequestedAt || 0) - (b.reviewRequestedAt || 0));
+  const recent = S.tasks.filter(t => t.reviewedAt && t.status !== 'Pending Review').sort((a, b) => b.reviewedAt - a.reviewedAt).slice(0, 10);
+  const logsOf = id => S.logs.filter(l => l.taskId === id).sort((a, b) => b.date.localeCompare(a.date));
+  m.innerHTML = `<div class="top"><div><h2>Tasks for My Review</h2><div class="muted">Tasks ${esc(S.staffName)} has marked <b>Pending Review</b>. Approve to close, or send back with a remark.</div></div></div>
+  ${list.length ? list.map(t => { const lg = logsOf(t.id); return `<div class="item rev">
+    <div class="item-h"><div><div class="t">${headIcon(t.head)} ${esc(t.client)}</div>
+      <div class="meta"><span>${esc(t.head)}${t.sub ? ' › ' + esc(t.sub) : ''}</span>${t.period ? `<span>📅 ${esc(t.period)}</span>` : ''}<span>⏰ Due ${fmtD(t.due)}</span><span>⏱ ${fmtH(taskHours(t.id))}</span><span>Sent for review ${fmtDT(t.reviewRequestedAt)}</span></div></div>
+      <div class="row">${prioPill(t.priority)} ${statusPill(t.status)}</div></div>
+    <div class="desc">${esc(t.desc)}</div>
+    ${t.staffRemarks ? `<div class="rv"><b>${esc(S.staffName)}'s remarks:</b> ${esc(t.staffRemarks)}</div>` : ''}
+    ${lg.length ? `<details style="margin-top:6px"><summary class="small" style="cursor:pointer">Work logged (${lg.length} entr${lg.length === 1 ? 'y' : 'ies'})</summary>${lg.map(l => `<div class="small" style="margin:4px 0 0 12px">🗓 ${fmtD(l.date)} · ${esc(l.desc)}${l.hours ? ` · ⏱ ${esc(l.hours)} h` : ''}${l.remarks ? ` · 💬 ${esc(l.remarks)}` : ''}</div>`).join('')}</details>` : ''}
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn sm" data-sb="${t.id}">↩ Send Back</button><button class="btn sm ok" data-ac="${t.id}">✔ Approve & Close</button></div>
+  </div>`; }).join('') : '<div class="card empty">Nothing waiting for your review. 🎉</div>'}
+  ${recent.length ? `<div class="card" style="margin-top:16px"><div class="card-h"><h3>Recently reviewed</h3></div><div class="tbl"><table><tr><th>Client</th><th>Task</th><th>Result</th><th>Remark</th><th>When</th></tr>
+    ${recent.map(t => `<tr><td><b>${esc(t.client)}</b></td><td>${esc(t.desc)}</td><td>${t.reviewResult === 'sent_back' ? '<span class="pill p-warn">Sent back</span>' : '<span class="pill p-ok">Approved</span>'}</td><td>${esc(t.reviewRemark || '—')}</td><td>${fmtDT(t.reviewedAt)}</td></tr>`).join('')}</table></div></div>` : ''}`;
+  const T = id => S.tasks.find(t => t.id === id);
+  const reviewModal = (t, approve) => modal(`<h3>${approve ? '✔ Approve & Close' : '↩ Send Back to ' + esc(S.staffName)}</h3>
+    <div class="muted" style="margin-bottom:10px">${esc(t.client)} · ${esc(t.desc)}</div>
+    <label class="f">Remark ${approve ? '(optional)' : '(what needs to change)'}<textarea id="rr" rows="3"></textarea></label>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="mc">Cancel</button><button class="btn ${approve ? 'ok' : 'pri'}" id="mo">${approve ? 'Approve & Close' : 'Send Back'}</button></div>`, mm => {
+    $('#rr', mm).focus(); $('#mc', mm).onclick = closeModal;
+    $('#mo', mm).onclick = () => {
+      const r = $('#rr', mm).value.trim();
+      if (!approve && !r) return alert('Please add a remark so the staff knows what to change.');
+      t.status = approve ? 'Completed' : 'In Progress'; t.reviewResult = approve ? 'approved' : 'sent_back';
+      t.reviewRemark = r; t.reviewedAt = Date.now(); t.seen = approve ? t.seen : false;
+      save(); render(); toast(approve ? 'Task approved and closed' : 'Sent back to ' + S.staffName);
+    };
+  });
+  $$('[data-ac]').forEach(b => b.onclick = () => reviewModal(T(b.dataset.ac), true));
+  $$('[data-sb]').forEach(b => b.onclick = () => reviewModal(T(b.dataset.sb), false));
 }
 
 /* ================= PARTNER: Allot work ================= */
